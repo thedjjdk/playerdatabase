@@ -1472,3 +1472,10 @@ body .listcard:is(:hover,:focus-within,:focus-visible) {
 .home-game-search label {display:block;margin:12px 0 5px;font-weight:650}
 .home-game-search .player-search-box {min-height:44px}
 .home-game-search .player-search-box input {padding:12px 0}
+.directory-suggest {position:relative}
+.directory-suggest-chevron {color:var(--muted);cursor:pointer}
+.directory-suggest-popup {position:absolute;inset-inline:0;top:100%;z-index:12;max-height:min(15rem,35dvh);overflow:auto;background:var(--surface);border:1px solid var(--border);box-shadow:0 8px 24px #0006}
+.directory-suggest-popup[hidden] {display:none}
+.directory-suggest-popup [role=option],.directory-suggest-popup p {padding:9px 16px;margin:0}
+.directory-suggest-popup [role=option] {cursor:pointer}
+.directory-suggest-popup [role=option]:hover,.directory-suggest-popup [aria-selected=true] {background:var(--surface2);outline:1px solid var(--accent-strong);outline-offset:-1px}

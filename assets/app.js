@@ -19,6 +19,8 @@
     game: '',
     gameQuery: '',
     homeLevel: '',
+    homeLevelExact: false,
+    profilesLoading: true,
     homeLevels: new Map(),
     levelLoad: null,
     highlightedResult: 0,
@@ -220,14 +222,106 @@
     }
     return results.map(({player,href,label},i)=>`<a class="player-result ${i===state.highlightedResult?'is-highlighted':''}" href="${esc(href)}" role="option" aria-selected="${i===state.highlightedResult}" id="player-option-${i}">${playerAvatar(player)}<span><span class="result-name">${esc(player.name)}</span><span class="result-meta">${esc(label)}</span></span><span class="result-arrow" aria-hidden="true">›</span></a>`).join('');
   }
-  function gameOptions() {
-    return Object.values(games).sort((a,b)=>a.localeCompare(b,undefined,{sensitivity:'base'}))
-      .map(name=>`<option value="${esc(name)}"></option>`).join('');
-  }
   const gameNameKey = value => value.normalize('NFKC').trim().replace(/\s+/g,' ').toLowerCase();
+  const suggestionFields = ['game-search','home-level-search'];
+  let suggestionInput = null;
+  let suggestionIndex = -1;
+  let suggestionValues = [];
+
+  function suggestionMarkup(id, value) {
+    return `<div class="directory-suggest"><div class="player-search-box">${ICON_SEARCH}<input type="search" id="${id}" autocomplete="off" role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="${id}-options" value="${esc(value)}"><span aria-hidden="true" class="directory-suggest-chevron">▾</span></div><div class="directory-suggest-popup" hidden><div id="${id}-options" role="listbox" aria-labelledby="${id}-label"></div><p role="status" hidden></p></div></div>`;
+  }
+
+  function suggestionNames(input) {
+    const isGame = input.id === 'game-search';
+    const names = isGame ? Object.values(games) : state.directory.flatMap(player=>(player.lists || [])
+      .filter(entry=>listGame(entry)===state.game)
+      .flatMap(entry=>(state.homeLevels.get(entry)?.levels || []).filter(item=>Number.isInteger(item.rank)).map(item=>item.name)));
+    const query = isGame && state.game || !isGame && state.homeLevelExact ? '' : gameNameKey(input.value);
+    const unique = new Map();
+    for (const name of names) {
+      if (typeof name !== 'string') continue;
+      const key = gameNameKey(name);
+      if (key && key.includes(query) && !unique.has(key)) unique.set(key,name);
+    }
+    return [...unique.values()].sort((a,b)=>a.localeCompare(b,undefined,{sensitivity:'base',numeric:true}));
+  }
+
+  function dismissSuggestions() {
+    if (!suggestionInput) return;
+    document.getElementById(suggestionInput.id+'-options')?.parentElement.setAttribute('hidden','');
+    suggestionInput.setAttribute('aria-expanded','false');
+    suggestionInput.removeAttribute('aria-activedescendant');
+    suggestionInput = null;
+    suggestionIndex = -1;
+  }
+
+  function highlightSuggestion(scroll = false) {
+    const list = document.getElementById(suggestionInput.id+'-options');
+    for (const option of list.children) option.setAttribute('aria-selected',String(Number(option.dataset.suggestion)===suggestionIndex));
+    const active = list.children[suggestionIndex];
+    if (active) {
+      suggestionInput.setAttribute('aria-activedescendant',active.id);
+      if (scroll) active.scrollIntoView({block:'nearest'});
+    } else suggestionInput.removeAttribute('aria-activedescendant');
+  }
+
+  function renderSuggestions() {
+    if (!suggestionInput?.isConnected) return;
+    const list = document.getElementById(suggestionInput.id+'-options');
+    const status = list.nextElementSibling;
+    suggestionValues = suggestionNames(suggestionInput);
+    suggestionIndex = Math.min(suggestionIndex,suggestionValues.length-1);
+    list.innerHTML = suggestionValues.map((name,i)=>`<div id="${list.id}-${i}" role="option" aria-selected="false" data-suggestion="${i}">${esc(name)}</div>`).join('');
+    const loading = suggestionInput.id==='home-level-search' && (state.profilesLoading || state.levelLoad?.game===state.game && state.levelLoad.pending);
+    status.textContent = loading ? 'Loading levels and modes…' : 'No matching suggestions.';
+    status.hidden = suggestionValues.length>0;
+    list.parentElement.hidden = false;
+    suggestionInput.setAttribute('aria-expanded','true');
+    highlightSuggestion();
+  }
+
+  function openSuggestions(input) {
+    if (suggestionInput!==input) {
+      dismissSuggestions();
+      suggestionInput = input;
+    }
+    if (input.id==='home-level-search') loadHomeLevels(state.game);
+    renderSuggestions();
+  }
+
+  function pickSuggestion(index) {
+    const name = suggestionValues[index];
+    if (name === undefined) return;
+    const input = suggestionInput;
+    dismissSuggestions();
+    input.value = name;
+    if (input.id==='game-search') updateGameFilter(name);
+    else {
+      state.homeLevel = name;
+      state.homeLevelExact = true;
+      state.highlightedResult = 0;
+      refreshResults();
+    }
+  }
+
+  function updateGameFilter(value) {
+    state.gameQuery=value;
+    const game=Object.keys(games).find(id=>gameNameKey(games[id])===gameNameKey(value)) || '';
+    if (game!==state.game) {
+      state.game=game;
+      state.homeLevel='';
+      state.homeLevelExact=false;
+      state.highlightedResult=0;
+      document.getElementById('home-level-search').value='';
+      document.getElementById('home-level-filter').hidden=!game;
+    }
+    refreshResults();
+  }
   function matchingPlayers() {
     const matchPlayer = window.PlayerDatabaseSearch(state.search);
-    const matchLevel = window.PlayerDatabaseSearch(state.homeLevel);
+    const matchLevel = state.homeLevelExact ? name=>gameNameKey(name)===gameNameKey(state.homeLevel) :
+      window.PlayerDatabaseSearch(state.homeLevel);
     return state.directory.filter(p=>matchPlayer(p.name)).flatMap(player=>{
       if (!state.game) return [{player,href:playerRoute(player.id),label:'Open personal lists'}];
       const entries=(player.lists || []).filter(entry=>listGame(entry)===state.game);
@@ -243,7 +337,7 @@
     });
   }
   async function loadHomeLevels(game) {
-    if (!game || !state.homeLevel.trim() || state.levelLoad?.pending && state.levelLoad.game===game) return;
+    if (!game || state.levelLoad?.pending && state.levelLoad.game===game) return;
     const entries=state.directory.flatMap(player=>(player.lists || [])
       .filter(entry=>listGame(entry)===game && !state.homeLevels.has(entry))
       .map(entry=>({player,entry})));
@@ -258,7 +352,7 @@
     }));
     load.pending=false;
     load.failed=results.some(result=>result.status==='rejected');
-    if (state.game===game) refreshResults();
+    if (state.game===game) {refreshResults();renderSuggestions();}
   }
   function fitPlayerResults() {
     const results = document.getElementById('player-results');
@@ -284,6 +378,7 @@
     fitPlayerResults();
   }
   function homeView() {
+    dismissSuggestions();
     state.activeProfile = null;
     state.activeList = null;
     shell(`<main class="container home-main"><section class="home-focus" aria-label="Player search">
@@ -291,12 +386,11 @@
       <div class="player-search-wrap"><div class="player-search-box">${ICON_SEARCH}<input type="search" id="player-search" placeholder="Search for a player..." autocomplete="off" aria-label="Search players" role="combobox" aria-autocomplete="list" aria-expanded="true" aria-controls="player-results" value="${esc(state.search)}"></div>
       </div><p class="home-helper">Search by name or filter by game. <a href="help/">Difficulty help</a></p>
       <div class="home-game-search">
-        <label for="game-search">Search games</label>
-        <div class="player-search-box">${ICON_SEARCH}<input type="search" id="game-search" list="game-options" autocomplete="off" value="${esc(state.gameQuery)}"></div>
-        <datalist id="game-options">${gameOptions()}</datalist>
+        <label id="game-search-label" for="game-search">Search games</label>
+        ${suggestionMarkup('game-search',state.gameQuery)}
         <div id="home-level-filter" ${state.game ? '' : 'hidden'}>
-          <label for="home-level-search">Search levels or modes</label>
-          <div class="player-search-box">${ICON_SEARCH}<input type="search" id="home-level-search" autocomplete="off" value="${esc(state.homeLevel)}"></div>
+          <label id="home-level-search-label" for="home-level-search">Search levels or modes</label>
+          ${suggestionMarkup('home-level-search',state.homeLevel)}
         </div>
         <p id="game-search-status" role="status" hidden></p>
       </div></section>
@@ -640,28 +734,51 @@
   app.addEventListener('input',e=>{
     if (e.target.id==='player-search') syncSearch(e);
     if (e.target.id==='game-search') {
-      state.gameQuery=e.target.value;
-      const game=Object.keys(games).find(id=>gameNameKey(games[id])===gameNameKey(state.gameQuery)) || '';
-      if (game!==state.game) {
-        state.game=game;
-        state.homeLevel='';
-        state.highlightedResult=0;
-        document.getElementById('home-level-search').value='';
-        document.getElementById('home-level-filter').hidden=!game;
-      }
-      refreshResults();
+      updateGameFilter(e.target.value);
+      suggestionIndex=-1;
+      openSuggestions(e.target);
     }
     if (e.target.id==='home-level-search') {
       state.homeLevel=e.target.value;
+      state.homeLevelExact=false;
       state.highlightedResult=0;
+      suggestionIndex=-1;
       refreshResults();
-      loadHomeLevels(state.game);
+      openSuggestions(e.target);
     }
     if (e.target.id==='level-search') {state.listSearch=e.target.value;updateCardList();}
   });
   app.addEventListener('change',e=>{
     if (e.target.id==='year-filter') {state.year=e.target.value;updateCardList();}
     if (e.target.id==='sort-order') {state.order=e.target.value;updateCardList();}
+  });
+  app.addEventListener('focusin',e=>{
+    if (suggestionFields.includes(e.target.id)) openSuggestions(e.target);
+  });
+  app.addEventListener('focusout',e=>{
+    if (e.target===suggestionInput) dismissSuggestions();
+  });
+  app.addEventListener('pointerdown',e=>{
+    if (e.target.closest('[data-suggestion]')) e.preventDefault();
+  });
+  app.addEventListener('click',e=>{
+    const option=e.target.closest('[data-suggestion]');
+    if (option && suggestionInput) {pickSuggestion(Number(option.dataset.suggestion));return;}
+    const field=e.target.closest('.directory-suggest .player-search-box')?.querySelector('input');
+    if (field) {field.focus();openSuggestions(field);}
+  });
+  app.addEventListener('keydown',e=>{
+    if (!suggestionFields.includes(e.target.id)) return;
+    if (e.key==='Escape' && suggestionInput) {e.preventDefault();dismissSuggestions();return;}
+    if (e.key==='Enter' && suggestionInput && suggestionIndex>=0) {e.preventDefault();pickSuggestion(suggestionIndex);return;}
+    if (e.key!=='ArrowDown' && e.key!=='ArrowUp') return;
+    e.preventDefault();
+    openSuggestions(e.target);
+    if (!suggestionValues.length) return;
+    const step=e.key==='ArrowDown' ? 1 : -1;
+    suggestionIndex=suggestionIndex<0 && step<0 ? suggestionValues.length-1 :
+      (suggestionIndex+step+suggestionValues.length)%suggestionValues.length;
+    highlightSuggestion(true);
   });
   app.addEventListener('keydown',e=>{
     if (e.target.id!=='player-search') return;
@@ -765,10 +882,10 @@
           if (/^game-[a-z0-9-]{1,70}$/.test(entry.game || '') && typeof entry.gameTitle === 'string') games[entry.game] = entry.gameTitle;
         }
       }));
+      state.profilesLoading=false;
       if (state.route?.type === 'home') {
-        const filters = document.getElementById('game-options');
-        if (filters) filters.innerHTML=gameOptions();
-        loadHomeLevels(state.game);
+        if (suggestionInput?.id==='home-level-search' || state.homeLevel.trim()) loadHomeLevels(state.game);
+        renderSuggestions();
         refreshResults();
       }
     } catch(e) {
