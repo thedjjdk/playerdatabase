@@ -17,6 +17,10 @@
     theme: readTheme(),
     search: '',
     game: '',
+    gameQuery: '',
+    homeLevel: '',
+    homeLevels: new Map(),
+    levelLoad: null,
     highlightedResult: 0,
     listSearch: '',
     year: 'all',
@@ -209,14 +213,52 @@
   function showError(title, detail) {
     shell(`<main class="container"><section class="singlepanel player-route-error"><h2>${esc(title)}</h2><p class="data-note">${esc(detail)}</p><button type="button" class="ghostbutton" data-retry>Try again</button><div class="buttonrow"><a class="inline-back" href="#/">← Back to player search</a></div></section></main>`);
   }
-  function resultMarkup(players) {
-    if (!players.length) return `<div class="player-empty">No matching players.</div>`;
-    return players.map((p,i)=>`<a class="player-result ${i===state.highlightedResult?'is-highlighted':''}" href="${esc(playerRoute(p.id))}" role="option" aria-selected="${i===state.highlightedResult}" id="player-option-${i}">${playerAvatar(p)}<span><span class="result-name">${esc(p.name)}</span><span class="result-meta">Open personal lists</span></span><span class="result-arrow" aria-hidden="true">›</span></a>`).join('');
+  function resultMarkup(results) {
+    if (!results.length) {
+      const pending=state.levelLoad?.game===state.game && state.levelLoad.pending && state.homeLevel.trim();
+      return `<div class="player-empty">${pending ? 'Searching game lists…' : 'No matching results.'}</div>`;
+    }
+    return results.map(({player,href,label},i)=>`<a class="player-result ${i===state.highlightedResult?'is-highlighted':''}" href="${esc(href)}" role="option" aria-selected="${i===state.highlightedResult}" id="player-option-${i}">${playerAvatar(player)}<span><span class="result-name">${esc(player.name)}</span><span class="result-meta">${esc(label)}</span></span><span class="result-arrow" aria-hidden="true">›</span></a>`).join('');
   }
+  function gameOptions() {
+    return Object.values(games).sort((a,b)=>a.localeCompare(b,undefined,{sensitivity:'base'}))
+      .map(name=>`<option value="${esc(name)}"></option>`).join('');
+  }
+  const gameNameKey = value => value.normalize('NFKC').trim().replace(/\s+/g,' ').toLowerCase();
   function matchingPlayers() {
-    const matches = window.PlayerDatabaseSearch(state.search);
-    return state.directory.filter(p => matches(p.name) &&
-      (!state.game || p.games?.includes(state.game)));
+    const matchPlayer = window.PlayerDatabaseSearch(state.search);
+    const matchLevel = window.PlayerDatabaseSearch(state.homeLevel);
+    return state.directory.filter(p=>matchPlayer(p.name)).flatMap(player=>{
+      if (!state.game) return [{player,href:playerRoute(player.id),label:'Open personal lists'}];
+      const entries=(player.lists || []).filter(entry=>listGame(entry)===state.game);
+      if (!state.homeLevel.trim()) return entries.slice(0,1).map(entry=>({
+        player,href:playerRoute(player.id,entry.id),label:entry.title
+      }));
+      return entries.flatMap(entry=>(state.homeLevels.get(entry)?.levels || [])
+        .filter(item=>Number.isInteger(item.rank) && matchLevel(item.name || ''))
+        .map(item=>({
+          player,href:playerRoute(player.id,entry.id,item.rank),
+          label:`${item.name} · ${item.status==='in-progress' ? (item.progress || 'In progress') : 'Completed'} · ${entry.title}`
+        })));
+    });
+  }
+  async function loadHomeLevels(game) {
+    if (!game || !state.homeLevel.trim() || state.levelLoad?.pending && state.levelLoad.game===game) return;
+    const entries=state.directory.flatMap(player=>(player.lists || [])
+      .filter(entry=>listGame(entry)===game && !state.homeLevels.has(entry))
+      .map(entry=>({player,entry})));
+    if (!entries.length) return;
+    const load={game,pending:true,failed:false};
+    state.levelLoad=load;
+    refreshResults();
+    const results=await Promise.allSettled(entries.map(async ({player,entry})=>{
+      const data=entry.data || (validJsonName(entry.file) && await fetchJson(`players/${player.folder}/${entry.file}`));
+      if (!Array.isArray(data?.levels)) throw new Error('Invalid level list.');
+      state.homeLevels.set(entry,data);
+    }));
+    load.pending=false;
+    load.failed=results.some(result=>result.status==='rejected');
+    if (state.game===game) refreshResults();
   }
   function fitPlayerResults() {
     const results = document.getElementById('player-results');
@@ -233,6 +275,11 @@
     const matches = matchingPlayers();
     state.highlightedResult = Math.max(0, Math.min(state.highlightedResult, matches.length - 1));
     results.innerHTML = resultMarkup(matches);
+    const notice=document.getElementById('game-search-status');
+    const partial=state.homeLevel.trim() && state.levelLoad?.game===state.game && state.levelLoad.failed;
+    notice.textContent=partial ? 'Some game lists could not be loaded.' :
+      state.gameQuery.trim() && !state.game ? 'Choose a game from the suggestions.' : '';
+    notice.hidden=!notice.textContent;
     input.setAttribute('aria-activedescendant',matches.length ? `player-option-${state.highlightedResult}` : '');
     fitPlayerResults();
   }
@@ -243,8 +290,15 @@
       <div class="home-kicker">PLAYER DIRECTORY</div><h1>Find a player</h1>
       <div class="player-search-wrap"><div class="player-search-box">${ICON_SEARCH}<input type="search" id="player-search" placeholder="Search for a player..." autocomplete="off" aria-label="Search players" role="combobox" aria-autocomplete="list" aria-expanded="true" aria-controls="player-results" value="${esc(state.search)}"></div>
       </div><p class="home-helper">Search by name or filter by game. <a href="help/">Difficulty help</a></p>
-      <div class="game-filters" role="group" aria-label="Filter players by game">
-        ${Object.entries(games).sort((a,b)=>a[1].localeCompare(b[1], 'en', {sensitivity:'base'})).map(([id, name]) => `<button type="button" data-game-filter="${id}" aria-pressed="${state.game === id}">${name}</button>`).join('')}
+      <div class="home-game-search">
+        <label for="game-search">Search games</label>
+        <div class="player-search-box">${ICON_SEARCH}<input type="search" id="game-search" list="game-options" autocomplete="off" value="${esc(state.gameQuery)}"></div>
+        <datalist id="game-options">${gameOptions()}</datalist>
+        <div id="home-level-filter" ${state.game ? '' : 'hidden'}>
+          <label for="home-level-search">Search levels or modes</label>
+          <div class="player-search-box">${ICON_SEARCH}<input type="search" id="home-level-search" autocomplete="off" value="${esc(state.homeLevel)}"></div>
+        </div>
+        <p id="game-search-status" role="status" hidden></p>
       </div></section>
       <section class="player-directory" aria-labelledby="directory-heading"><h2 id="directory-heading">Players A–Z</h2><div class="player-results" id="player-results" role="listbox" aria-labelledby="directory-heading"></div></section>
       <p class="home-contact">Want your own list profile? Reach out to <strong>djjdk</strong> on Discord.</p></main>`);
@@ -585,6 +639,24 @@
   app.addEventListener('click',e=>{if(e.target.id==='in-progress-toggle'){state.inProgress=!state.inProgress;state.year='all';document.getElementById('year-filter').value='all';e.target.setAttribute('aria-pressed',String(state.inProgress));updateCardList();}});
   app.addEventListener('input',e=>{
     if (e.target.id==='player-search') syncSearch(e);
+    if (e.target.id==='game-search') {
+      state.gameQuery=e.target.value;
+      const game=Object.keys(games).find(id=>gameNameKey(games[id])===gameNameKey(state.gameQuery)) || '';
+      if (game!==state.game) {
+        state.game=game;
+        state.homeLevel='';
+        state.highlightedResult=0;
+        document.getElementById('home-level-search').value='';
+        document.getElementById('home-level-filter').hidden=!game;
+      }
+      refreshResults();
+    }
+    if (e.target.id==='home-level-search') {
+      state.homeLevel=e.target.value;
+      state.highlightedResult=0;
+      refreshResults();
+      loadHomeLevels(state.game);
+    }
     if (e.target.id==='level-search') {state.listSearch=e.target.value;updateCardList();}
   });
   app.addEventListener('change',e=>{
@@ -601,7 +673,7 @@
       refreshResults();
       document.getElementById(`player-option-${state.highlightedResult}`)?.scrollIntoView({block:'nearest'});
     } else if (e.key==='Enter' && matches.length) {
-      e.preventDefault();routeTo(playerRoute(matches[state.highlightedResult].id));
+      e.preventDefault();routeTo(matches[state.highlightedResult].href);
     } else if (e.key==='Escape') {
       state.search='';e.target.value='';refreshResults();
     }
@@ -616,16 +688,6 @@
     }
     const theme=e.target.closest('[data-theme-toggle]');
     if (theme) {setTheme(state.theme==='dark'?'light':'dark');return;}
-    const game = e.target.closest('[data-game-filter]');
-    if (game) {
-      state.game = state.game === game.dataset.gameFilter ? '' : game.dataset.gameFilter;
-      state.highlightedResult = 0;
-      app.querySelectorAll('[data-game-filter]').forEach(button => {
-        button.setAttribute('aria-pressed', String(button.dataset.gameFilter === state.game));
-      });
-      refreshResults();
-      return;
-    }
     const menu=e.target.closest('[data-menu-toggle]');
     if (menu) {
       state.menuOpen=!state.menuOpen;
@@ -698,14 +760,15 @@
       }
       await Promise.allSettled(state.directory.map(async player => {
         const profile = await fetchJson(`players/${player.folder}/profile.json`);
-        player.games = [...new Set(profile.lists.map(entry => listGame(entry)))];
+        player.lists = profile.lists;
         for (const entry of profile.lists) {
           if (/^game-[a-z0-9-]{1,70}$/.test(entry.game || '') && typeof entry.gameTitle === 'string') games[entry.game] = entry.gameTitle;
         }
       }));
       if (state.route?.type === 'home') {
-        const filters = document.querySelector('.game-filters');
-        if (filters) filters.innerHTML = Object.entries(games).sort((a,b)=>a[1].localeCompare(b[1], 'en', {sensitivity:'base'})).map(([id,name])=>`<button type="button" data-game-filter="${esc(id)}" aria-pressed="${state.game === id}">${esc(name)}</button>`).join('');
+        const filters = document.getElementById('game-options');
+        if (filters) filters.innerHTML=gameOptions();
+        loadHomeLevels(state.game);
         refreshResults();
       }
     } catch(e) {

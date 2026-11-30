@@ -1265,7 +1265,7 @@ body.light-mode .fact span {color:var(--muted)}
 .player-search-box {display:flex;align-items:center;gap:12px;border:1px solid var(--border);background:var(--surface);padding:0 16px;min-height:58px;transition:border-color .16s,box-shadow .16s}
 .player-search-box:focus-within {border-color:var(--accent-strong);box-shadow:0 0 0 2px color-mix(in srgb,var(--accent-strong) 15%,transparent)}
 .player-search-box .search-icon {width:19px;height:19px;flex:none;stroke:var(--muted);stroke-width:2;fill:none}
-#player-search {width:100%;border:0;background:transparent;color:var(--text);padding:17px 0;outline:0;font-size:15px;font-weight:600;line-height:1.4;font-family:inherit}
+:is(#player-search,#game-search,#home-level-search) {width:100%;border:0;background:transparent;color:var(--text);padding:17px 0;outline:0;font-size:15px;font-weight:600;line-height:1.4;font-family:inherit}
 #player-search::placeholder {color:var(--dim);font-weight:400}
 .player-results {background:var(--surface);border:1px solid var(--border);box-shadow:0 15px 32px #0005;max-height:360px;overflow:auto;padding:5px}
 .player-results[hidden]{display:none!important}
@@ -1467,3 +1467,8 @@ body .listcard:is(:hover,:focus-within,:focus-visible) {
 .game-banner h2 {margin:0;text-shadow:0 1px 6px var(--surface)}
 #in-progress-toggle[aria-pressed=true] {background:var(--accent)!important;color:var(--surface)!important}
 #profile-background {clip-path:inset(0)}
+
+.home-game-search {text-align:left;margin-top:16px}
+.home-game-search label {display:block;margin:12px 0 5px;font-weight:650}
+.home-game-search .player-search-box {min-height:44px}
+.home-game-search .player-search-box input {padding:12px 0}
