@@ -9,6 +9,7 @@
   <title>Edit player list</title>
   <link rel="stylesheet" href="../assets/style.css?v=opaque-overlays-1">
   <link rel="stylesheet" href="editor.css?v=profile-refinements-1">
+  <script type="module" src="identity.js"></script>
   <script type="module" src="editor.js?v=placement-sections"></script>
   <link rel="stylesheet" href="../assets/list-banners.css?v=tab-banners-1">
   <link rel="stylesheet" href="../assets/polish.css?v=profile-levels-1">
@@ -19,6 +20,12 @@
   <h1 id="title">Edit player list</h1>
   <p>Drag the handle or use the arrow buttons to change placement. Changes stay in this tab until you save.</p>
   <p id="status" role="status"></p>
+  <form id="identity" class="singlepanel" hidden><h2>Profile settings</h2>
+  <label>Player name <input name="name" maxlength="80" required></label>
+  <label>New profile picture <input type="file" name="picture" accept="image/jpeg,image/png,image/webp"></label>
+  <p>Pictures are cropped to a square around the center.</p>
+  <label>Player ID <input name="code" type="password" inputmode="numeric" pattern="[0-9]{16}" required></label>
+  <button>Save profile</button> <output role="status"></output></form>
   <section class="singlepanel">
     <label for="list-select">Manage list</label>
     <select id="list-select" disabled></select>
