@@ -140,10 +140,10 @@
         </div>
         <div data-site-updated>${siteUpdatedMarkup()}</div>
       </div>
-      <nav class="navlinks" aria-label="Main navigation"><a class="${isHome?'active':''}" href="#/">Players</a><a href="help/">Help</a></nav>
+      <nav class="navlinks" aria-label="Main navigation"><a class="${isHome?'active':''}" href="#/">Players</a><a href="create-player/">Create Player</a><a href="help/">Help</a></nav>
       <div class="appearance-tools theme-only"><button type="button" class="appearance-button" data-theme-toggle title="${state.theme==='light'?'Switch to dark mode':'Switch to light mode'}" aria-label="${state.theme==='light'?'Switch to dark mode':'Switch to light mode'}">${state.theme==='light'?ICON_SUN:ICON_MOON}</button></div>
       <div class="mobilehead-tools"><button type="button" class="mobileicon ${state.menuOpen?'is-open':''}" data-menu-toggle aria-label="${state.menuOpen?'Close':'Open'} navigation" aria-controls="site-menu" aria-expanded="${state.menuOpen}"><span class="menu-bars" aria-hidden="true"><i></i><i></i><i></i></span></button></div>
-    </div><div id="site-menu" class="mobile-menu ${state.menuOpen?'open':''}" role="navigation" aria-label="Mobile navigation" aria-hidden="${!state.menuOpen}" ${state.menuOpen?'':'inert'}><div class="mobile-menu-inner"><a href="#/">Search players</a><a href="help/">Help</a>${state.route?.type==='player'?`<a href="${esc(playerRoute(state.route.player.id))}">${esc(state.route.player.name)}'s lists</a>`:''}</div></div></header>`;
+    </div><div id="site-menu" class="mobile-menu ${state.menuOpen?'open':''}" role="navigation" aria-label="Mobile navigation" aria-hidden="${!state.menuOpen}" ${state.menuOpen?'':'inert'}><div class="mobile-menu-inner"><a href="#/">Search players</a><a href="create-player/">Create Player</a><a href="help/">Help</a>${state.route?.type==='player'?`<a href="${esc(playerRoute(state.route.player.id))}">${esc(state.route.player.name)}'s lists</a>`:''}</div></div></header>`;
   }
   function footer() {
     return `<footer class="container player-foot"><span>Player Lists · Built from the supplied Layout List design</span><a href="#/">Search players</a></footer>`;
@@ -257,7 +257,7 @@
   function playerAvatar(player) {
     const initial = esc(player.name.slice(0, 1).toUpperCase());
     const image = player.avatar === 'avatar.webp' && validId(player.id)
-      ? `<img src="players/${player.id}/avatar.webp" alt="" data-player-avatar>` : '';
+      ? `<img src="players/${player.id}/avatar.webp?v=${esc(player.avatarVersion || 1)}" alt="" data-player-avatar>` : /^https:\/\/(?:yt3\.ggpht\.com|yt3\.googleusercontent\.com)\//.test(player.avatar || '') ? `<img src="${esc(player.avatar)}" alt="" data-player-avatar>` : '';
     return `<span class="player-avatar-small" aria-hidden="true" style="--accent:${window.PlayerListsTheme.colors(player).right}">${initial}${image}</span>`;
   }
   function colorDifficultyPixels(pixels, width, left, right) {

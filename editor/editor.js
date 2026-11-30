@@ -3,7 +3,6 @@ import '../assets/profile-theme.js?v=profile-options-1';
 import { editorApi } from './config.js?v=review-1';
 
 const $ = id => document.getElementById(id);
-const allowed = { ajax: ['geometry-dash'], blathers: ['geometry-dash'], djjdk: ['geometry-dash'], disastrum: ['geometry-dash', 'fnaf-challenges'], kayceenoelle: ['celeste', 'beat-saber', 'geometry-dash'] };
 const query = new URLSearchParams(location.search);
 const player = query.get('player');
 let list = query.get('list');
@@ -777,7 +776,7 @@ window.addEventListener('beforeunload', event => {
 });
 
 async function init() {
-  if (!Object.hasOwn(allowed, player)) {
+  if (!/^[a-z0-9-]{1,80}$/.test(player || '')) {
     $('status').textContent = 'Choose Edit on a player profile first.';
     return;
   }
