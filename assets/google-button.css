@@ -1,0 +1,36 @@
+button.google-button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  min-height: 44px;
+  max-width: 100%;
+  padding: 8px 12px;
+  border: 1px solid #747775;
+  border-radius: 4px;
+  background: #fff;
+  color: #1f1f1f;
+  font: 500 14px/20px "Google Sans", Roboto, Arial, sans-serif;
+  text-align: left;
+}
+
+button.google-button img {
+  width: 18px;
+  height: 18px;
+  object-fit: contain;
+  flex: none;
+}
+
+button.google-button:hover:not(:disabled) {
+  background: #f8faff;
+  border-color: #1f1f1f;
+}
+
+button.google-button:focus-visible {
+  outline: 2px solid #4285f4;
+  outline-offset: 3px;
+}
+
+button.google-button[hidden] {
+  display: none;
+}
