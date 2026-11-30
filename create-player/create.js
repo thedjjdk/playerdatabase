@@ -49,8 +49,32 @@ on('lookup','submit',async()=>{
   status('');
 });
 on('copy-marker','click',async()=>{await navigator.clipboard.writeText($('marker').textContent);status('Verification code copied.');});
+const gameKey = title=>title.normalize('NFKC').trim().replace(/\s+/g,' ').toLowerCase();
+let games=[
+  {id:'geometry-dash',title:'Geometry Dash'}, {id:'celeste',title:'Celeste'},
+  {id:'beat-saber',title:'Beat Saber'}, {id:'fnaf-challenges',title:'FNaF'}
+];
+function gameChoice() {
+  const title=$('game').value.trim();
+  const match=games.find(entry=>gameKey(entry.title)===gameKey(title));
+  $('game-choice').textContent=title && !match ? 'A new game category will be added when you create your profile.' : '';
+  return match ? {game:match.id} : {game:'__create__',gameTitle:title};
+}
+function showGames() {
+  $('signup-games').replaceChildren(...games.map(({title})=>new Option(title)));
+  gameChoice();
+}
+$('game').addEventListener('input',gameChoice);
+showGames();
+fetch(editorApi+'/games').then(response=>{
+  if (!response.ok) throw Error('Game list unavailable.');
+  return response.json();
+}).then(data=>{
+  if (Array.isArray(data.games)) {games=data.games;showGames();}
+}).catch(()=>{});
+
 on('submit','submit',async()=>{
-  const result=await post('create',{channel,proof,googleProof,name:$('name').value,game:$('game').value});
+  const result=await post('create',{channel,proof,googleProof,name:$('name').value,...gameChoice()});
   if(outcome(result)) return;
   player=result.player;
   proof=null;
