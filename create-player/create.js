@@ -1,6 +1,8 @@
 import {editorApi} from '../editor/config.js';
+import {connectGoogle,finishGoogle,resultKey} from '../assets/google-youtube.js';
 const $ = id => document.getElementById(id);
-let channel, token, player, proof;
+let channel, token, player, proof, googleProof;
+let googleChannels = [];
 const status = message => { $('status').textContent = message; };
 async function post(action,body) {
   const response = await fetch(editorApi+'/profiles/'+action,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});
@@ -36,6 +38,10 @@ on('lookup','submit',async()=>{
   if(input!==$('channel').value) return;
   proof=nextProof;
   channel=result.channel;
+  googleProof=null;
+  $('manual-proof').hidden=false;
+  $('google-picker').hidden=true;
+  $('create-submit').textContent='Verify channel and create profile';
   $('marker').textContent='PlayerDatabase-'+hex(new Uint8Array(digest));
   $('name').value=result.name;
   $('avatar').src=result.avatar;
@@ -44,7 +50,7 @@ on('lookup','submit',async()=>{
 });
 on('copy-marker','click',async()=>{await navigator.clipboard.writeText($('marker').textContent);status('Verification code copied.');});
 on('submit','submit',async()=>{
-  const result=await post('create',{channel,proof,name:$('name').value,game:$('game').value});
+  const result=await post('create',{channel,proof,googleProof,name:$('name').value,game:$('game').value});
   if(outcome(result)) return;
   player=result.player;
   proof=null;
@@ -64,12 +70,40 @@ on('generate','click',async()=>{
 });
 function reveal(code) {
   $('secret').textContent=code;
-  $('lookup').hidden=$('submit').hidden=true;
+  $('google-option').hidden=$('lookup').hidden=$('submit').hidden=true;
   $('claim').hidden=false;
   $('generate').hidden=true;
   $('reveal').hidden=false;
-  status('This is the only time your Player ID is shown. You can now remove the verification code from YouTube.');
+  status(googleProof ? 'This is the only time your Player ID is shown.' : 'This is the only time your Player ID is shown. You can now remove the verification code from YouTube.');
 }
 on('copy','click',async()=>{await navigator.clipboard.writeText($('secret').textContent);status('Copied. Save your Player ID somewhere private.');});
 on('done','click',()=>{$('secret').textContent='';location.replace('../#/player/'+player);});
 window.addEventListener('pagehide',()=>{$('secret').textContent='';$('reveal').hidden=true;token=null;proof=null;});
+
+on('google-connect','click',()=>connectGoogle());
+function selectGoogleChannel() {
+  const selected=googleChannels[Number($('google-channel').value)];
+  channel=selected.channel;
+  googleProof=selected.proof;
+  $('name').value=selected.name;
+  $('avatar').src=selected.avatar;
+}
+$('google-channel').addEventListener('change',selectGoogleChannel);
+finishGoogle().then(result=>{
+  if (!result) return;
+  if (result.player && /^[a-z0-9-]{1,80}$/.test(result.player)) {
+    sessionStorage.setItem(resultKey,JSON.stringify(result));
+    location.replace('../editor/?'+new URLSearchParams({player:result.player}));
+    return;
+  }
+  if (result.error) throw Error(result.error);
+  googleChannels=result.channels;
+  $('google-channel').replaceChildren(...googleChannels.map((entry,i)=>new Option(entry.name+' ('+entry.channel+')',i)));
+  $('google-picker').hidden=googleChannels.length<2;
+  $('manual-proof').hidden=true;
+  $('existing').hidden=true;
+  $('create-submit').textContent='Create player';
+  selectGoogleChannel();
+  $('submit').hidden=false;
+  status('YouTube channel verified through Google.');
+}).catch(error=>status(error.message));

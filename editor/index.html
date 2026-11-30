@@ -13,6 +13,7 @@
   <script type="module" src="editor.js?v=placement-sections"></script>
   <link rel="stylesheet" href="../assets/list-banners.css?v=tab-banners-1">
   <link rel="stylesheet" href="../assets/polish.css?v=profile-levels-1">
+  <script type="module" src="google-link.js"></script>
   <script type="module" src="delete-player.js"></script>
 </head>
 <body>
@@ -123,6 +124,16 @@
       <button type="button" id="cancel">Cancel</button>
     </form>
   </dialog>
+  <section class="singlepanel" id="google-section" hidden>
+    <h2>YouTube connection</h2>
+    <button type="button" id="google-link">Connect YouTube with Google</button>
+    <form id="google-link-form" hidden>
+      <label>YouTube channel <select id="google-link-channel"></select></label>
+      <label>Player ID <input name="code" type="password" autocomplete="off" inputmode="numeric" pattern="[0-9]{16}" required></label>
+      <button type="submit">Link channel to this profile</button>
+    </form>
+    <p id="google-link-status" role="status"></p>
+  </section>
   <section class="singlepanel">
     <h2>Delete Player Data</h2>
     <p>DJ JDK admin access is required. This removes this player’s public profile, lists, and images.</p>
