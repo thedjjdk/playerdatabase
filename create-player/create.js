@@ -1,6 +1,6 @@
 import {editorApi} from '../editor/config.js';
 const $ = id => document.getElementById(id);
-let channel, token, player;
+let channel, token, player, proof;
 const status = message => { $('status').textContent = message; };
 async function post(action,body) {
   const response = await fetch(editorApi+'/profiles/'+action,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});
@@ -21,8 +21,7 @@ function outcome(data) {
     $('existing').href='../#/player/'+data.existing;
     $('existing').hidden=false;
     status('This channel already has a profile.');
-  } else if (data.pending) status('Submitted for admin review. DJ JDK will verify channel ownership before sharing a claim link.');
-  else return false;
+  } else return false;
   $('submit').hidden=true;
   return true;
 }
@@ -31,55 +30,46 @@ on('lookup','submit',async()=>{
   const input=$('channel').value;
   const result=await post('lookup',{channel:input});
   if(input!==$('channel').value || outcome(result)) return;
+  const hex=bytes=>Array.from(bytes,n=>n.toString(16).padStart(2,'0')).join('');
+  const nextProof=hex(crypto.getRandomValues(new Uint8Array(32)));
+  const digest=await crypto.subtle.digest('SHA-256',new TextEncoder().encode(nextProof));
+  if(input!==$('channel').value) return;
+  proof=nextProof;
   channel=result.channel;
+  $('marker').textContent='PlayerDatabase-'+hex(new Uint8Array(digest));
   $('name').value=result.name;
   $('avatar').src=result.avatar;
   $('submit').hidden=false;
   status('');
 });
-on('submit','submit',async()=>outcome(await post('submit',{channel,name:$('name').value,game:$('game').value})));
+on('copy-marker','click',async()=>{await navigator.clipboard.writeText($('marker').textContent);status('Verification code copied.');});
+on('submit','submit',async()=>{
+  const result=await post('create',{channel,proof,name:$('name').value,game:$('game').value});
+  if(outcome(result)) return;
+  player=result.player;
+  proof=null;
+  reveal(result.code);
+});
 const params=new URLSearchParams(location.hash.slice(1));
 if(params.has('claim')) {
   token=params.get('claim'); player=params.get('player');
   history.replaceState(null,'',location.pathname);
-  $('lookup').hidden=$('review').hidden=true;
+  $('lookup').hidden=true;
   $('claim').hidden=false;
 }
 on('generate','click',async()=>{
   const result=await post('claim',{player,token});
   token=null;
-  $('secret').textContent=result.code;
+  reveal(result.code);
+});
+function reveal(code) {
+  $('secret').textContent=code;
+  $('lookup').hidden=$('submit').hidden=true;
+  $('claim').hidden=false;
   $('generate').hidden=true;
   $('reveal').hidden=false;
-  status('This is the only time your Player ID is shown.');
-});
+  status('This is the only time your Player ID is shown. You can now remove the verification code from YouTube.');
+}
 on('copy','click',async()=>{await navigator.clipboard.writeText($('secret').textContent);status('Copied. Save your Player ID somewhere private.');});
 on('done','click',()=>{$('secret').textContent='';location.replace('../#/player/'+player);});
-window.addEventListener('pagehide',()=>{$('secret').textContent='';$('reveal').hidden=true;token=null;$('admin-code').value='';$('queue').replaceChildren();});
-on('admin','submit',async()=>{
-  const {requests}=await post('queue',{code:$('admin-code').value});
-  $('queue').replaceChildren();
-  status('Verify ownership through the channel before sharing a claim link privately.');
-  for(const row of requests){
-    const section=document.createElement('section');section.className='singlepanel';
-    const link=document.createElement('a');link.href='https://www.youtube.com/channel/'+row.channel;link.target='_blank';link.rel='noopener';link.textContent=row.name+' · View channel';
-    section.append(link);
-    for(const action of row.approved?['approve']:['approve','reject']){
-      const button=document.createElement('button');
-      button.textContent=action==='reject'?'Decline':row.approved?'Issue replacement claim link':'Approve and get claim link';
-      button.onclick=async()=>{
-        button.disabled=true;
-        try {
-          const result=await post(action,{player:row.player,code:$('admin-code').value});
-          if(result.token){
-            const field=document.createElement('input');field.readOnly=true;field.setAttribute('aria-label','Private claim link, valid for 24 hours');
-            field.value=location.origin+location.pathname+'#'+new URLSearchParams({player:row.player,claim:result.token});
-            section.replaceChildren('Private claim link · expires in 24 hours ',field);field.select();
-          } else section.remove();
-        } catch(error){status(error.message);button.disabled=false;}
-      };
-      section.append(' ',button);
-    }
-    $('queue').append(section);
-  }
-});
+window.addEventListener('pagehide',()=>{$('secret').textContent='';$('reveal').hidden=true;token=null;proof=null;});
