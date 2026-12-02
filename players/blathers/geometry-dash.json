@@ -1165,6 +1165,28 @@
       "videoUrl": "https://youtu.be/LuWO5E1A89k",
       "videoTitle": "[Verified] Futility by SomberGD (Extreme Demon) Geometry Dash",
       "videoPublishedDate": "2023-03-06"
+    },
+    {
+      "rank": 84,
+      "rankLabel": "84",
+      "name": "Light It Up",
+      "difficulty": "extreme-demon",
+      "completionYear": 2020,
+      "enjoyment": 9,
+      "attempts": "2,000",
+      "worstFail": 62,
+      "videoUrl": "https://youtu.be/oVdIFlFw_ko",
+      "videoTitle": "Light It Up by ARwooly & More Verified! Extreme Demon Layout Collab | Geometry Dash"
+    },
+    {
+      "rank": 85,
+      "rankLabel": "85",
+      "name": "Chilly Chappers",
+      "difficulty": "extreme-demon",
+      "completionYear": 2021,
+      "enjoyment": 9,
+      "videoUrl": "https://youtu.be/bO-WbF2GpyQ",
+      "videoTitle": "Chilly Chappers (Extreme Demon Layout)"
     }
   ]
 }
