@@ -1151,6 +1151,20 @@
       "videoTitle": null,
       "sourceRow": 169,
       "difficulty": "insane-demon"
+    },
+    {
+      "rank": 83,
+      "rankLabel": "83",
+      "name": "Futility",
+      "difficulty": "extreme-demon",
+      "completionYear": 2023,
+      "enjoyment": 5,
+      "attempts": "2,500",
+      "worstFail": 84,
+      "timeTaken": "~1 week, 3 days",
+      "videoUrl": "https://youtu.be/LuWO5E1A89k",
+      "videoTitle": "[Verified] Futility by SomberGD (Extreme Demon) Geometry Dash",
+      "videoPublishedDate": "2023-03-06"
     }
   ]
 }
