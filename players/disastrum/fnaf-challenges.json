@@ -80,6 +80,14 @@
     },
     {
       "rank": 10,
+      "name": "Five Nights at Freddy’s 2: Golden Freddy is Dead (3x In A Row)",
+      "status": "completed",
+      "completionDate": "2026-12-22",
+      "completionYear": 2026,
+      "videoUrl": "https://youtu.be/3fYTQ4TutgU?is=HOOKNsystU20Ok2u"
+    },
+    {
+      "rank": 11,
       "name": "Five Nights at Freddy's: 4/20 Mode is dead (3x in a row)",
       "videoUrl": "https://youtu.be/M9trTae43ok",
       "videoPublishedDate": "2026-04-20",
@@ -88,20 +96,11 @@
       "status": "completed"
     },
     {
-      "rank": 11,
+      "rank": 12,
       "name": "Five Nights at Freddy's 2: Golden Freddy Challenge (Right Vent Camp)",
       "videoUrl": "https://youtu.be/LsmaU5JhqLs",
       "videoPublishedDate": "2025-12-28",
       "status": "completed"
-    },
-    {
-      "rank": 12,
-      "name": "Five Nights at Freddy's 2: Golden Freddy (Brayden Strat)",
-      "status": "completed",
-      "enjoyment": 9.7,
-      "completionDate": "2026-12-21",
-      "completionYear": 2026,
-      "videoUrl": "https://youtu.be/LTRVgvXh16A"
     },
     {
       "rank": 13,
@@ -121,6 +120,15 @@
     },
     {
       "rank": 15,
+      "name": "Five Nights at Freddy's 2: Golden Freddy (Brayden Strat)",
+      "status": "completed",
+      "enjoyment": 9.7,
+      "completionDate": "2026-12-21",
+      "completionYear": 2026,
+      "videoUrl": "https://youtu.be/LTRVgvXh16A"
+    },
+    {
+      "rank": 16,
       "name": "Five Nights at Freddy's 4: 20/20/20/20 Mode (Night 8)",
       "videoUrl": "https://youtu.be/Jffkt6f3-xQ",
       "videoPublishedDate": "2026-08-29",
@@ -128,7 +136,7 @@
       "status": "completed"
     },
     {
-      "rank": 16,
+      "rank": 17,
       "name": "Freddy Fazbear's Pizzeria Simulator: Saturday All Active",
       "videoUrl": "https://youtu.be/miKRQlP7WoM",
       "videoPublishedDate": "2026-07-19",
@@ -136,7 +144,7 @@
       "status": "completed"
     },
     {
-      "rank": 17,
+      "rank": 18,
       "name": "Five Nights at Freddy’s: 4/20 Mode",
       "videoUrl": "https://youtu.be/zYvKZjUn0oA",
       "videoPublishedDate": "2025-12-08",
